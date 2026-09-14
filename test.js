@@ -16,6 +16,10 @@ const scores = [10, 20, 30, 40, 50, 60].map((score, index) => ({
 fs.writeFileSync(historyFile, JSON.stringify(scores));
 process.env.SCORE_HISTORY_FILE = historyFile;
 
+const source = fs.readFileSync(path.join(__dirname, 'server.js'), 'utf8');
+assert.match(source, /fs\.existsSync\('\/var\/data'\).*five-crowns-score-history\.json/s);
+assert.doesNotMatch(source, /already playing on another device/i);
+
 const game = require('./server');
 
 async function request(baseUrl, pathname, options) {
@@ -37,15 +41,19 @@ async function run() {
 
   const { port } = game.server.address();
   const baseUrl = `http://127.0.0.1:${port}`;
-  const joined = await request(baseUrl, '/api/join', {
+  const joinOptions = name => ({
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: 'Daryl' })
+    body: JSON.stringify({ name: 'Daryl', displayName: name })
   });
+  const joined = await request(baseUrl, '/api/join', joinOptions('Daryl'));
+  const secondDevice = await request(baseUrl, '/api/join', joinOptions('Guest'));
+  assert.ok(secondDevice.token, 'A second device can join the same seat.');
 
   assert.deepEqual(joined.state.allTime.high.map(entry => entry.score), [60, 50, 40, 30, 20]);
   assert.deepEqual(joined.state.allTime.low.map(entry => entry.score), [10, 20, 30, 40, 50]);
-  assert.equal(joined.state.allTime.high[0].bot, true);
+  assert.deepEqual(joined.state.allTime.highHumans.map(entry => entry.score), [50, 30, 10]);
+  assert.deepEqual(joined.state.allTime.lowHumans.map(entry => entry.score), [10, 30, 50]);
 
   const renamed = await request(baseUrl, '/api/action', {
     method: 'POST',
@@ -59,7 +67,7 @@ async function run() {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: joined.token, action: 'resetScores' })
   });
-  assert.deepEqual(reset.state.allTime, { high: [], low: [] });
+  assert.deepEqual(reset.state.allTime, { high: [], low: [], highHumans: [], lowHumans: [] });
   assert.deepEqual(JSON.parse(fs.readFileSync(historyFile, 'utf8')), []);
 }
 

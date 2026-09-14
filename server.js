@@ -5,7 +5,7 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
-const VERSION = '2.1.7';
+const VERSION = '2.1.8';
 const PLAYER_NAMES = ['Daryl', 'Cristi', 'Cindy'];
 const SUITS = ['stars', 'hearts', 'clubs', 'spades', 'diamonds'];
 const RANKS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -15,9 +15,10 @@ const BOT_DELAY_MS = Math.max(5, Number(process.env.BOT_DELAY_MS || 550));
 const sessions = new Map();
 let botTimer = null;
 
-// Set SCORE_HISTORY_FILE to a persistent disk path (for example
-// /var/data/five-crowns-score-history.json) to retain scores across deploys.
-const SCORE_HISTORY_FILE = process.env.SCORE_HISTORY_FILE || path.join(__dirname, 'score-history.json');
+// Use an explicit override first, then an attached Render disk, then the
+// service directory for local development and hosts without persistent storage.
+const SCORE_HISTORY_FILE = process.env.SCORE_HISTORY_FILE
+  || (fs.existsSync('/var/data') ? '/var/data/five-crowns-score-history.json' : path.join(__dirname, 'score-history.json'));
 
 function loadScoreHistory() {
   try {
@@ -36,7 +37,7 @@ function saveScoreHistory() {
   try {
     fs.writeFileSync(SCORE_HISTORY_FILE, `${JSON.stringify(scoreHistory, null, 2)}\n`);
   } catch (error) {
-    // The game remains playable if its host has temporary read-only storage.
+    // A game remains playable if its host has temporary read-only storage.
     console.error('Could not save Five Crowns score history:', error.message);
   }
 }
@@ -46,14 +47,13 @@ function recordScores(scores) {
   scoreHistory.push(...scores.map((score, seat) => ({
     name: playerName(seat), score, bot: game.bot[seat], playedAt
   })));
-  // Retain plenty of history without allowing this small JSON file to grow forever.
   scoreHistory = scoreHistory.slice(-1000);
   saveScoreHistory();
 }
 
-function allTimeScores(direction) {
+function allTimeScores(direction, excludeBots = false) {
   const multiplier = direction === 'high' ? -1 : 1;
-  return [...scoreHistory]
+  return scoreHistory.filter(entry => !excludeBots || !entry.bot)
     .sort((a, b) => multiplier * (a.score - b.score) || String(a.playedAt).localeCompare(String(b.playedAt)))
     .slice(0, 5)
     .map(({ name, score, bot }) => ({ name, score, bot }));
@@ -549,7 +549,10 @@ function publicState(seat) {
     seats: PLAYER_NAMES.map((name, player) => ({ seat: player, name: playerName(player), connected: game.live[player], bot: game.bot[player] })),
     chat: game.chat,
     prompt: game.prompt,
-    allTime: { high: allTimeScores('high'), low: allTimeScores('low') }
+    allTime: {
+      high: allTimeScores('high'), low: allTimeScores('low'),
+      highHumans: allTimeScores('high', true), lowHumans: allTimeScores('low', true)
+    }
   };
 }
 
