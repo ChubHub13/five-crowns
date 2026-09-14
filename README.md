@@ -1,4 +1,4 @@
-# Three-Handed Five Crowns v2.1.8
+# Three-Handed Five Crowns v2.1.9
 
 ## Run
 
@@ -19,6 +19,8 @@ For durable production storage, the app checks these locations in order:
 1. `SCORE_HISTORY_FILE`, when explicitly configured.
 2. `/var/data/five-crowns-score-history.json`, when a Render disk is attached at `/var/data`.
 3. `score-history.json` beside `server.js` for local or ephemeral storage.
+
+When a Render disk is present, the server also imports and deduplicates entries from the legacy `/var/data/score-history.json` filename before saving the combined history to the Five Crowns-specific file.
 
 Without persistent storage, score history may be lost during a deploy or instance replacement.
 
