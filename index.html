@@ -58,18 +58,6 @@
     .score-number { color:#ffe29a; font:800 20px/1 Georgia,serif; }
     .score-note { display:block; color:var(--muted); font-size:8px; font-weight:500; }
 
-    .all-time { padding:9px 10px; }
-    .all-time-tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
-    .all-time-tabs button,.all-time-filter { padding:6px 2px; border:1px solid rgba(243,197,90,.25); border-radius:7px; color:var(--muted); background:rgba(42,16,54,.72); font-size:10px; font-weight:900; cursor:pointer; }
-    .all-time-tabs button.active { color:#2b1902; border-color:#ffe296; background:linear-gradient(#ffd978,#c98c22); }
-    .all-time-filter { width:100%; margin-top:5px; }
-    .all-time-filter.active { color:#ffe29a; border-color:rgba(243,197,90,.45); background:rgba(76,37,63,.9); }
-    .all-time-list { margin:7px 1px 0; padding:0; list-style:none; counter-reset:rank; }
-    .all-time-list li { counter-increment:rank; display:grid; grid-template-columns:18px 1fr auto; align-items:center; gap:3px; padding:3px 0; border-bottom:1px solid rgba(255,255,255,.07); color:var(--ink); font-size:10px; font-weight:800; }
-    .all-time-list li::before { content:counter(rank) "."; color:var(--gold); }
-    .all-time-list li.empty { display:block; padding:6px 0; border:0; color:var(--muted); font-weight:600; text-align:center; }
-    .all-time-list li.empty::before { display:none; }
-    .settings-reset { grid-column:1/-1; width:100%; margin-top:6px; }
     .join-seat { position:relative; display:block; min-width:0; }
     .join-seat .join-choice { width:100%; min-width:0; }
     .join-name-edit { position:absolute; top:50%; right:8px; display:grid; place-items:center; width:25px; height:25px; margin:0; padding:0; transform:translateY(-50%); border:0; border-radius:6px; color:#ffe29a; background:transparent; font:900 16px/1 system-ui,sans-serif; cursor:pointer; }
@@ -241,12 +229,12 @@
 .sidebar-actions #newGameButton { grid-column:1 !important; white-space:nowrap; }
 </style>
 </head>
-<body data-theme="classic" data-version="2.1.9">
+<body data-theme="classic" data-version="2.1.10">
   <main class="app">
     <header class="topbar">
       <div class="brand">
         <div class="crown-mark">♛</div>
-        <div><h1>FIVE CROWNS <span class="version">v2.1.9</span></h1><p>Three players · eleven rounds · lowest score wins</p></div>
+        <div><h1>FIVE CROWNS <span class="version">v2.1.10</span></h1><p>Three players · eleven rounds · lowest score wins</p></div>
       </div>
       <div class="top-actions"><button class="btn small" id="settingsButton">Settings</button></div>
     </header>
@@ -258,7 +246,6 @@
           <div class="wild-banner" id="wildBanner" hidden><div class="wild-rank" id="wildRank">3</div><div class="wild-copy">Current<br>wild cards</div></div>
         </section>
         <section class="panel scoreboard"><div class="panel-heading">Score · low wins</div><div id="scoreRows"></div></section>
-        <section class="panel all-time"><div class="all-time-tabs"><button type="button" data-score-tab="high">High Scores</button><button type="button" data-score-tab="low">Low Scores</button></div><button class="all-time-filter" id="botScoreToggle" type="button">Hide Bots</button><ol class="all-time-list" id="allTimeScores"></ol></section>
         <section class="panel history"><div class="panel-heading">Round history</div><div id="historyRows"><div class="round-detail">No rounds scored.</div></div></section>
         <div class="sidebar-actions"><button class="btn danger" id="newGameButton">Start Game</button><div class="first-hand-notice" id="firstHandNotice" hidden></div></div>
       </aside>
@@ -286,7 +273,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const APP_VERSION="2.1.9";
+    const APP_VERSION="2.1.10";
     const PLAYER_NAMES=["Daryl","Cristi","Cindy"];
     const SUIT_SYMBOLS={stars:"★",hearts:"♥",clubs:"♣",spades:"♠",diamonds:"♦"};
     const SESSION_KEY="threeHandedFiveCrownsSession";
@@ -294,12 +281,12 @@
     const SAVE_KEY="threeHandedFiveCrownsSavedGame";
     const HAND_ORDER_KEY="threeHandedFiveCrownsHandOrder";
     const API=location.protocol==="file:"?"http://127.0.0.1:8080":"";
-    const state={token:null,seat:-1,name:null,data:null,poll:null,heartbeat:null,selectedCardId:null,cardClickTimer:null,actionBusy:false,lastRoundShown:0,lastOutPlayer:null,lastDrawAt:null,scoreTab:"high",excludeBotScores:false,handOrder:JSON.parse(localStorage.getItem(HAND_ORDER_KEY)||"[]"),autoSortRound:0,autoSortDrawnId:null,draggedCardId:null,pointerDrag:null,suppressCardClickUntil:0};
+    const state={token:null,seat:-1,name:null,data:null,poll:null,heartbeat:null,selectedCardId:null,cardClickTimer:null,actionBusy:false,lastRoundShown:0,lastOutPlayer:null,lastDrawAt:null,handOrder:JSON.parse(localStorage.getItem(HAND_ORDER_KEY)||"[]"),autoSortRound:0,autoSortDrawnId:null,draggedCardId:null,pointerDrag:null,suppressCardClickUntil:0};
     const prefs=Object.assign({theme:"classic",sound:true,botSpeed:"normal",firstHandThreeTurns:true},JSON.parse(localStorage.getItem(PREF_KEY)||"null")||{});
     document.body.dataset.theme=prefs.theme;
     const els={
       roundValue:document.getElementById("roundValue"),roundDetail:document.getElementById("roundDetail"),wildBanner:document.getElementById("wildBanner"),wildRank:document.getElementById("wildRank"),
-      scoreRows:document.getElementById("scoreRows"),allTimeScores:document.getElementById("allTimeScores"),botScoreToggle:document.getElementById("botScoreToggle"),historyRows:document.getElementById("historyRows"),
+      scoreRows:document.getElementById("scoreRows"),historyRows:document.getElementById("historyRows"),
       table:document.getElementById("table"),turnNote:document.getElementById("turnNote"),roundEvent:document.getElementById("roundEvent"),stockPile:document.getElementById("stockPile"),stockCount:document.getElementById("stockCount"),discardPile:document.getElementById("discardPile"),hand:document.getElementById("humanHand"),handPoints:document.getElementById("handPoints"),firstHandNotice:document.getElementById("firstHandNotice"),
       backdrop:document.getElementById("backdrop"),modal:document.getElementById("modal"),toast:document.getElementById("toast")
     };
@@ -326,13 +313,12 @@
       els.roundDetail.textContent=s.round?`${s.cardsPerPlayer} cards each`:"3 cards begin the game";
       els.wildBanner.hidden=!s.wildRank;els.wildRank.textContent=s.wildRank?rankLabel(s.wildRank):"";
       els.turnNote.textContent=s.prompt||"Five Crowns";
-      renderScores(s);renderAllTimeScores(s);renderPlayers(s);renderPiles(s);renderHand(s);renderHistory(s);
+      renderScores(s);renderPlayers(s);renderPiles(s);renderHand(s);renderHistory(s);
       if((s.phase==="roundEnd"||s.phase==="gameover")&&s.lastRound&&state.lastRoundShown!==s.round){state.lastRoundShown=s.round;showRoundScore(s);}
     }
 
     function announceWentOut(s){clearTimeout(announceWentOut.timer);const name=s.seats?.[s.outPlayer]?.name||PLAYER_NAMES[s.outPlayer];els.roundEvent.hidden=false;els.roundEvent.classList.remove("show");els.roundEvent.innerHTML=`LAST TURN<span>${escapeHtml(name)} went out · every other player gets one final turn</span>`;void els.roundEvent.offsetWidth;els.roundEvent.classList.add("show");playSound("out");announceWentOut.timer=setTimeout(()=>{els.roundEvent.hidden=true;els.roundEvent.classList.remove("show");},3000);}
     function renderScores(s){els.scoreRows.innerHTML=(s.seats||PLAYER_NAMES.map((name,seat)=>({name,seat}))).map((player,seat)=>`<div class="score-row"><div class="score-name">${escapeHtml(player.name)}<span class="score-note">${player.bot?"Bot":player.connected?"Live":"Waiting"}</span></div><div class="score-number">${s.scores?.[seat]||0}</div></div>`).join("");}
-    function renderAllTimeScores(s){document.querySelectorAll("[data-score-tab]").forEach(button=>button.classList.toggle("active",button.dataset.scoreTab===state.scoreTab));els.botScoreToggle.textContent=state.excludeBotScores?"Show Bots":"Hide Bots";els.botScoreToggle.classList.toggle("active",state.excludeBotScores);const key=state.excludeBotScores?`${state.scoreTab}Humans`:state.scoreTab,scores=s.allTime?.[key]||[];els.allTimeScores.innerHTML=scores.length?scores.map(entry=>`<li><span>${escapeHtml(entry.name)}${entry.bot?" (Bot)":""}</span><strong>${entry.score}</strong></li>`).join(""):'<li class="empty">No completed games yet</li>';}
     function renderPlayers(s){for(let seat=0;seat<3;seat++){const player=document.getElementById(`player${seat}`),info=s.seats?.[seat],name=info?.name||PLAYER_NAMES[seat],nameNode=player.querySelector(".player-name"),editButton=document.getElementById(`editName${seat}`),avatar=player.querySelector(".avatar"),hasFinalTurn=s.phase==="playing"&&s.finalTurns?.includes(seat),takingFinalTurn=hasFinalTurn&&s.turn===seat;nameNode.firstChild.nodeValue=name;editButton.hidden=seat!==state.seat||!state.token;editButton.setAttribute("aria-label",`Edit ${name}'s name`);editButton.onclick=seat===state.seat?()=>editPlayerName(name):null;avatar.alt=name;player.classList.toggle("active",s.phase==="playing"&&s.turn===seat);player.classList.toggle("out",s.outPlayer===seat);player.classList.toggle("final-turn",takingFinalTurn);document.getElementById(`detail${seat}`).textContent=s.outPlayer===seat?"WENT OUT":takingFinalTurn?`FINAL TURN · ${s.handCounts?.[seat]||0} cards`:`${info?.bot?"Bot":info?.connected?"Live":"Waiting"} · ${s.handCounts?.[seat]||0} cards`;const badges=[];if(s.dealer===seat&&s.round)badges.push('<span class="badge">DEALER</span>');if(s.outPlayer===seat)badges.push('<span class="badge out-badge">WENT OUT</span>');if(hasFinalTurn)badges.push(`<span class="badge final-badge">${takingFinalTurn?"LAST TURN NOW":"ONE TURN LEFT"}</span>`);document.getElementById(`badges${seat}`).innerHTML=badges.join("");}}
     function renderPiles(s){els.stockCount.textContent=s.stockCount||0;const canDraw=s.phase==="playing"&&s.turn===state.seat&&s.turnStage==="draw";els.stockPile.classList.toggle("actionable",canDraw);els.stockPile.disabled=!canDraw;els.stockPile.onclick=canDraw?()=>send({action:"draw",source:"stock"}):null;els.discardPile.innerHTML=s.discardTop?cardHtml(s.discardTop,"discard-top"):'<div class="empty-discard">Empty</div>';els.discardPile.classList.toggle("actionable",canDraw&&!!s.discardTop);els.discardPile.disabled=!canDraw||!s.discardTop;els.discardPile.onclick=canDraw&&s.discardTop?()=>send({action:"draw",source:"discard"}):null;if(s.lastDraw?.at&&state.lastDrawAt!==s.lastDraw.at){state.lastDrawAt=s.lastDraw.at;showDrawChoice(s.lastDraw);}}
     function orderedHand(hand){const ids=new Set(hand.map(card=>card.id));state.handOrder=state.handOrder.filter(id=>ids.has(id));for(const card of hand)if(!state.handOrder.includes(card.id))state.handOrder.push(card.id);localStorage.setItem(HAND_ORDER_KEY,JSON.stringify(state.handOrder));const byId=new Map(hand.map(card=>[card.id,card]));return state.handOrder.map(id=>byId.get(id)).filter(Boolean);}
@@ -368,7 +354,7 @@
     function promptResumeGame(){const saveCode=localStorage.getItem(SAVE_KEY);if(!saveCode){showToast("No saved game on this device.");return;}openModal(`<h2>Resume Saved Game?</h2><p class="modal-summary">This will replace the game currently on the table with your most recently saved game.</p><div class="modal-actions"><button class="btn" id="cancelResume">Cancel</button><button class="btn primary" id="confirmResume">Resume Game</button></div>`);document.getElementById("cancelResume").onclick=closeModal;document.getElementById("confirmResume").onclick=()=>resumeSavedGame(saveCode);}
     async function resumeSavedGame(saveCode){if(state.actionBusy||!state.token)return;state.actionBusy=true;try{const data=await api("/api/load",{method:"POST",body:JSON.stringify({token:state.token,saveCode})});state.data=data.state;state.selectedCardId=null;state.lastOutPlayer=null;closeModal();startPolling();render();showToast("Saved game restored.");}catch(error){showToast(error.message);}finally{state.actionBusy=false;}}
     function showRules(){openModal(`<h2>How to Play</h2><p class="modal-summary">The goal is to have the lowest total score after all eleven rounds.</p><ol class="rules-list"><li>Round 1 deals 3 cards to each player. Each new round adds one card, ending with 13 cards in Round 11.</li><li>The rank matching the hand size is wild: 3s in Round 1 through Kings in Round 11. Jokers are always wild.</li><li>On your turn, draw from the stock or take the top discard, then discard one card.</li><li>A <strong>book</strong> is three or more cards of one rank. A <strong>run</strong> is three or more consecutive cards of one suit. Wild cards may fill either.</li><li>To go out, the cards left after your discard must all form books and/or runs. The other players each receive one final turn.</li><li>Only unmatched cards score: numbers at face value, J=11, Q=12, K=13, current wilds=20, Jokers=50.</li><li>The player with the lowest total after Round 11 wins.</li></ol><div class="modal-actions"><button class="btn primary" id="closeRules">Return to Game</button></div>`);document.getElementById("closeRules").onclick=closeModal;}
-    function openSettings(){openModal(`<h2>Game Settings</h2><div class="settings-grid"><label class="field">Table theme<select id="themeSetting"><option value="classic" ${prefs.theme==="classic"?"selected":""}>Royal Purple</option><option value="casual" ${prefs.theme==="casual"?"selected":""}>Casual Blue</option></select></label><label class="field">Sound effects<select id="soundSetting"><option value="on" ${prefs.sound?"selected":""}>On</option><option value="off" ${!prefs.sound?"selected":""}>Off</option></select></label><label class="field" style="grid-column:1/-1"><span>House rule</span><span style="display:flex;gap:8px;align-items:center"><input id="firstHandThreeTurnsSetting" type="checkbox" ${prefs.firstHandThreeTurns?"checked":""}> On the first hand, everyone gets three turns before anyone can go out.</span></label><button class="btn danger settings-reset" id="resetScoresButton" type="button">Reset High &amp; Low Scores</button></div><div class="modal-actions"><button class="btn" id="cancelSettings">Cancel</button><button class="btn primary" id="saveSettings">Save</button></div>`);document.getElementById("cancelSettings").onclick=closeModal;document.getElementById("resetScoresButton").onclick=async()=>{if(!confirm("Reset every High Score and Low Score entry? This cannot be undone."))return;if(await send({action:"resetScores"})){closeModal();showToast("High and low scores reset.");}};document.getElementById("saveSettings").onclick=()=>{prefs.theme=document.getElementById("themeSetting").value;prefs.sound=document.getElementById("soundSetting").value==="on";prefs.firstHandThreeTurns=document.getElementById("firstHandThreeTurnsSetting").checked;localStorage.setItem(PREF_KEY,JSON.stringify(prefs));document.body.dataset.theme=prefs.theme;closeModal();showToast("Settings saved for the next new game.");};}
+    function openSettings(){openModal(`<h2>Game Settings</h2><div class="settings-grid"><label class="field">Table theme<select id="themeSetting"><option value="classic" ${prefs.theme==="classic"?"selected":""}>Royal Purple</option><option value="casual" ${prefs.theme==="casual"?"selected":""}>Casual Blue</option></select></label><label class="field">Sound effects<select id="soundSetting"><option value="on" ${prefs.sound?"selected":""}>On</option><option value="off" ${!prefs.sound?"selected":""}>Off</option></select></label><label class="field" style="grid-column:1/-1"><span>House rule</span><span style="display:flex;gap:8px;align-items:center"><input id="firstHandThreeTurnsSetting" type="checkbox" ${prefs.firstHandThreeTurns?"checked":""}> On the first hand, everyone gets three turns before anyone can go out.</span></label></div><div class="modal-actions"><button class="btn" id="cancelSettings">Cancel</button><button class="btn primary" id="saveSettings">Save</button></div>`);document.getElementById("cancelSettings").onclick=closeModal;document.getElementById("saveSettings").onclick=()=>{prefs.theme=document.getElementById("themeSetting").value;prefs.sound=document.getElementById("soundSetting").value==="on";prefs.firstHandThreeTurns=document.getElementById("firstHandThreeTurnsSetting").checked;localStorage.setItem(PREF_KEY,JSON.stringify(prefs));document.body.dataset.theme=prefs.theme;closeModal();showToast("Settings saved for the next new game.");};}
 
     function playSound(kind){if(!prefs.sound)return;try{const context=playSound.context||(playSound.context=new (window.AudioContext||window.webkitAudioContext)());const oscillator=context.createOscillator(),gain=context.createGain();const tones={draw:330,discard:220,out:620,score:470,win:740};oscillator.frequency.value=tones[kind]||300;oscillator.type=kind==="win"?"triangle":"sine";gain.gain.setValueAtTime(.055,context.currentTime);gain.gain.exponentialRampToValueAtTime(.001,context.currentTime+.18);oscillator.connect(gain).connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+.19);}catch(error){}}
     function launchConfetti(){const colors=["#f3c55a","#d64b56","#269a68","#9c55c6","#fff4ce"];for(let index=0;index<80;index++){const piece=document.createElement("div");piece.className="confetti";piece.style.left=`${Math.random()*100}vw`;piece.style.background=colors[index%colors.length];piece.style.animationDelay=`${Math.random()*.8}s`;piece.style.transform=`rotate(${Math.random()*360}deg)`;document.body.appendChild(piece);setTimeout(()=>piece.remove(),4100);}}
@@ -378,8 +364,6 @@
     function startPolling(){clearInterval(state.poll);clearInterval(state.heartbeat);state.poll=setInterval(poll,700);state.heartbeat=setInterval(heartbeat,3500);}
 
     els.backdrop.addEventListener("click",event=>{if(event.target===els.backdrop)closeModal();});
-    document.querySelectorAll("[data-score-tab]").forEach(button=>button.onclick=()=>{state.scoreTab=button.dataset.scoreTab;render();});
-    els.botScoreToggle.onclick=()=>{state.excludeBotScores=!state.excludeBotScores;render();};
     document.getElementById("settingsButton").onclick=openSettings;document.getElementById("newGameButton").onclick=()=>{if(!state.token)return choosePlayer();state.lastRoundShown=0;closeModal();send({action:"newGame",firstHandThreeTurns:prefs.firstHandThreeTurns});};
 
     (async function boot(){const saved=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");if(saved?.token){state.token=saved.token;state.seat=saved.seat;state.name=saved.name;if(await poll()){startPolling();return;}if(!state.token)return;}choosePlayer();})();

@@ -5,7 +5,7 @@ const crypto = require('crypto');
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || '0.0.0.0';
-const VERSION = '2.1.9';
+const VERSION = '2.1.10';
 const PLAYER_NAMES = ['Daryl', 'Cristi', 'Cindy'];
 const SUITS = ['stars', 'hearts', 'clubs', 'spades', 'diamonds'];
 const RANKS = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -14,76 +14,6 @@ const PLAYER_TIMEOUT_MS = 12000;
 const BOT_DELAY_MS = Math.max(5, Number(process.env.BOT_DELAY_MS || 550));
 const sessions = new Map();
 let botTimer = null;
-
-// Use an explicit override first, then an attached Render disk, then the
-// service directory for local development and hosts without persistent storage.
-const LOCAL_SCORE_HISTORY_FILE = path.join(__dirname, 'score-history.json');
-const RENDER_DISK_DIR = process.env.RENDER_DISK_DIR || '/var/data';
-const RENDER_SCORE_HISTORY_FILE = path.join(RENDER_DISK_DIR, 'five-crowns-score-history.json');
-const LEGACY_RENDER_SCORE_HISTORY_FILE = path.join(RENDER_DISK_DIR, 'score-history.json');
-const hasRenderDisk = fs.existsSync(RENDER_DISK_DIR);
-const SCORE_HISTORY_FILE = process.env.SCORE_HISTORY_FILE
-  || (hasRenderDisk ? RENDER_SCORE_HISTORY_FILE : LOCAL_SCORE_HISTORY_FILE);
-
-function validScoreEntries(file) {
-  try {
-    const entries = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return Array.isArray(entries) ? entries
-      .map(entry => ({ ...entry, name: cleanDisplayName(entry?.name), bot: Boolean(entry?.bot) }))
-      .filter(entry => entry.name && Number.isFinite(entry.score)) : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadScoreHistory() {
-  const files = [SCORE_HISTORY_FILE];
-  // v2.1.8 introduced the game-specific Render filename. Merge any scores
-  // left in the earlier generic disk file, then write them to the active file.
-  if (hasRenderDisk && !process.env.SCORE_HISTORY_FILE) files.push(LEGACY_RENDER_SCORE_HISTORY_FILE);
-  const seen = new Set();
-  const merged = [];
-  for (const file of new Set(files)) {
-    for (const entry of validScoreEntries(file)) {
-      const key = JSON.stringify([entry.name, entry.score, entry.bot, entry.playedAt || '']);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      merged.push(entry);
-    }
-  }
-  return merged.slice(-1000);
-}
-
-let scoreHistory = loadScoreHistory();
-
-function saveScoreHistory() {
-  try {
-    fs.writeFileSync(SCORE_HISTORY_FILE, `${JSON.stringify(scoreHistory, null, 2)}\n`);
-  } catch (error) {
-    // A game remains playable if its host has temporary read-only storage.
-    console.error('Could not save Five Crowns score history:', error.message);
-  }
-}
-
-// Creates the persistent file on first boot and completes any legacy migration.
-saveScoreHistory();
-
-function recordScores(scores) {
-  const playedAt = new Date().toISOString();
-  scoreHistory.push(...scores.map((score, seat) => ({
-    name: playerName(seat), score, bot: game.bot[seat], playedAt
-  })));
-  scoreHistory = scoreHistory.slice(-1000);
-  saveScoreHistory();
-}
-
-function allTimeScores(direction, excludeBots = false) {
-  const multiplier = direction === 'high' ? -1 : 1;
-  return scoreHistory.filter(entry => !excludeBots || !entry.bot)
-    .sort((a, b) => multiplier * (a.score - b.score) || String(a.playedAt).localeCompare(String(b.playedAt)))
-    .slice(0, 5)
-    .map(({ name, score, bot }) => ({ name, score, bot }));
-}
 
 const game = {
   version: VERSION,
@@ -472,7 +402,6 @@ function scoreRound() {
     game.prompt = game.winnerSeats.length === 1
       ? `${playerName(game.winnerSeats[0])} wins with ${lowScore} points.`
       : `${game.winnerSeats.map(playerName).join(' and ')} tie with ${lowScore} points.`;
-    recordScores(game.scores);
   } else {
     game.phase = 'roundEnd';
     game.prompt = `Round ${game.round} complete. ${rankLabel(wildRank(game.round + 1))}s are wild next.`;
@@ -574,11 +503,7 @@ function publicState(seat) {
     completedTurns: game.completedTurns,
     seats: PLAYER_NAMES.map((name, player) => ({ seat: player, name: playerName(player), connected: game.live[player], bot: game.bot[player] })),
     chat: game.chat,
-    prompt: game.prompt,
-    allTime: {
-      high: allTimeScores('high'), low: allTimeScores('low'),
-      highHumans: allTimeScores('high', true), lowHumans: allTimeScores('low', true)
-    }
+    prompt: game.prompt
   };
 }
 
@@ -650,12 +575,6 @@ async function handleApi(request, response, url) {
       const data = await readBody(request);
       const session = touchSession(data.token);
       if (!session) return json(response, 401, { ok: false, message: 'Choose your player again.' });
-      if (data.action === 'resetScores') {
-        scoreHistory = [];
-        saveScoreHistory();
-        game.prompt = `${session.name} cleared the all-time score board.`;
-        return json(response, 200, { ok: true, state: publicState(session.seat) });
-      }
       let ok = false;
       if (data.action === 'rename') {
         const name = cleanDisplayName(data.name);
